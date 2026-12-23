@@ -1,0 +1,17 @@
+# Virtual environment
+.venv/
+venv/
+
+# Downloaded datasets -- the scripts refetch them
+data/
+
+# Generated figures and tables
+output/
+
+# Python
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# OS
+.DS_Store
