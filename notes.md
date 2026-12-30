@@ -88,6 +88,26 @@ Running log for the ADME prediction project. Date each entry. Bring the
    are deprotonated. MolLogP only looks at the neutral version of the molecule, 
    so the LogD was off because of that. 
 
+**From 'train_gnn.py' :**
+
+1. GNN test RMSE vs the gradient boosting baseline. Which won, and
+   by how much relative to run-to-run variation?
+   GNN was better by about 0.073 RMSE on average, with the best being 0.104
+   and the worst being 0.032, meaning neural networks are better than the best
+   traditional method
+
+2. Look at output/gnn_training.png. Did validation RMSE flatten or
+   start rising? What does that say about capacity vs data size?
+   RMSE started to flatten aroudn 50, but it kept incrementally getting smaller.
+   Then it plateaued and started to increase at 71
+
+3. If the GNN did not win, what would you need to make it win --
+   more data, a different architecture, or pretraining?
+   The first option would be more data, as that would allow higher accuracy. The 
+   second option is a smaller model, dropping hidden_dim from 128 to 64 would 
+   cause more generalization. 
+
+
 ---
 
 ## Results log
@@ -230,3 +250,46 @@ NumRotatableBonds           4.25           5.19       -0.94           -18.1
 
   Worst 20: mean uncertainty 0.274 vs 0.239 overall
   Worst 20: mean similarity 0.429 vs 0.551 overall
+
+
+**From 'train_gnn.py' results**
+
+SEED = 42
+================================================================
+TRAINING
+================================================================
+  epoch   1  train loss 1.4398  valid RMSE 1.0995  best 1.0995 (ep 1)
+  epoch  10  train loss 0.5230  valid RMSE 0.8476  best 0.8476 (ep 10)
+  epoch  20  train loss 0.3910  valid RMSE 0.9032  best 0.8261 (ep 17)
+  epoch  30  train loss 0.2986  valid RMSE 0.8197  best 0.8174 (ep 23)
+  epoch  40  train loss 0.2485  valid RMSE 0.7955  best 0.7885 (ep 37)
+  epoch  50  train loss 0.2092  valid RMSE 0.7629  best 0.7629 (ep 50)
+  epoch  60  train loss 0.1918  valid RMSE 0.7724  best 0.7548 (ep 57)
+  epoch  70  train loss 0.1467  valid RMSE 0.7604  best 0.7548 (ep 57)
+  epoch  80  train loss 0.1358  valid RMSE 0.7772  best 0.7509 (ep 71)
+  epoch  90  train loss 0.1119  valid RMSE 0.7571  best 0.7509 (ep 71)
+  epoch 100  train loss 0.1060  valid RMSE 0.7518  best 0.7509 (ep 71)
+  early stop at epoch 101: no improvement for 30 epochs
+  trained in 37s, best validation RMSE 0.7509 at epoch 71
+  training curves written to output/gnn_training.png
+
+================================================================
+TEST SET (touched once)
+================================================================
+  GNN:  RMSE 0.635  MAE 0.501  R2 0.703
+  Best conventional: gradient boosting (combined)  RMSE 0.738  R2 0.598
+
+  The GNN is 0.104 RMSE better than the best hand-designed representation.
+
+SEED = 0
+  trained in 40s, best validation RMSE 0.7741 at epoch 91
+  GNN:  RMSE 0.662  MAE 0.508  R2 0.677
+  The GNN is 0.076 RMSE better than the best hand-designed representation.
+SEED = 1
+  trained in 27s, best validation RMSE 0.7534 at epoch 44
+  GNN:  RMSE 0.707  MAE 0.550  R2 0.632
+  The GNN is 0.032 RMSE better than the best hand-designed representation.
+SEED = 2
+  trained in 31s, best validation RMSE 0.7607 at epoch 63
+  GNN:  RMSE 0.655  MAE 0.504  R2 0.684
+  The GNN is 0.084 RMSE better than the best hand-designed representation.

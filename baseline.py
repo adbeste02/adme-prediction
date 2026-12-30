@@ -203,15 +203,5 @@ def main() -> None:
     else:
         plot_best(predictions, "gradient boosting")
 
-    print(
-        "\n--- For notes.md ---\n"
-        "1. Record every row of the summary table in the results log.\n"
-        "2. Which representation wins, and does that match your chemical\n"
-        "   intuition about what drives lipophilicity?\n"
-        "3. How large is the scaffold penalty? What would you conclude about\n"
-        "   a published model that reported only random-split numbers?"
-    )
-
-
 if __name__ == "__main__":
     main()

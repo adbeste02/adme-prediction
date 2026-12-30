@@ -128,18 +128,5 @@ def main() -> None:
     df.to_csv(OUT_DIR / "descriptors.csv")
     print(f"Descriptor table written to {OUT_DIR / 'descriptors.csv'}")
 
-    print(
-        "\n--- Questions to answer in notes.md ---\n"
-        "1. Rank these by logP from memory, then compare with the table.\n"
-        "   Where was your intuition off, and why might RDKit disagree?\n"
-        "2. PFOS is in the list. How do its descriptors compare with the\n"
-        "   drugs? What does that suggest about using a model trained on\n"
-        "   drug-like molecules to predict properties of PFAS?\n"
-        "3. Atorvastatin violates Lipinski's rules but is one of the best-\n"
-        "   selling drugs ever made. What does that tell you about rules of\n"
-        "   thumb as model features?"
-    )
-
-
 if __name__ == "__main__":
     main()

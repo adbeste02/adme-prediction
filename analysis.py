@@ -415,17 +415,5 @@ def main() -> None:
 
     make_figures(y_test, y_pred, y_std, similarity, unc_table, app_table)
 
-    print(
-        "\n--- For notes.md ---\n"
-        "1. Does uncertainty track error? Quote the Spearman rho.\n"
-        "2. Where does RMSE start degrading with similarity? Propose a\n"
-        "   threshold below which predictions should not be trusted.\n"
-        "3. Open output/worst_predictions.png and look at the structures as a\n"
-        "   chemist. What do the failures share? Charged groups? Unusual\n"
-        "   scaffolds? Very large molecules? Write 3-4 sentences -- this is\n"
-        "   the part of the project nobody else can write."
-    )
-
-
 if __name__ == "__main__":
     main()

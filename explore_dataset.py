@@ -277,15 +277,5 @@ def main() -> None:
 
     make_figures(df, desc)
 
-    print(
-        "\n--- For notes.md ---\n"
-        "1. RMSE of a mean-prediction baseline? Of using calculated logP\n"
-        "   directly as the prediction?\n"
-        "2. Scaffold overlap under each split?\n"
-        "3. From the molecular weight distribution, what kinds of molecules\n"
-        "   is this dataset made of, and what would it NOT generalize to?"
-    )
-
-
 if __name__ == "__main__":
     main()

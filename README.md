@@ -6,12 +6,12 @@ advance which predictions are unreliable.
 
 An accurate average is not enough in drug discovery. A confidently wrong
 prediction sends a chemist to the bench to measure a compound that was never
-worth measuring. This project builds a conventional model, evaluates it under
-a split that reflects real use, and then tests two different ways of flagging
-predictions that should be ignored.
+worth measuring. This project builds conventional and graph-neural-network
+models, evaluates both under a split that reflects real use, and then tests
+two different ways of flagging predictions that should be ignored.
 
-**Status:** complete through model evaluation and reliability analysis. Graph
-neural network comparison in progress.
+**Status:** complete through model evaluation, reliability analysis, and a
+graph neural network comparison.
 
 ---
 
@@ -19,16 +19,16 @@ neural network comparison in progress.
 
 | | |
 |---|---|
-| Best model | Gradient boosting, fingerprint + descriptor features |
-| Test RMSE (scaffold split) | **0.72** (target SD = 1.20) |
-| Test R² | 0.61 |
+| Best model | Message-passing graph neural network (PyTorch, written from scratch) |
+| Test RMSE (scaffold split) | **0.665 ± 0.030** across 4 seeds (target SD = 1.20) |
+| Best conventional model | Gradient boosting on fingerprints + descriptors, 0.738 |
 | Penalty for honest evaluation | +0.09 RMSE vs a random split |
 | Reliability signal that works | Nearest-neighbour similarity (ρ = −0.19, p = 9e-05) |
 | Reliability signal that doesn't | Ensemble disagreement (ρ = 0.10, p = 0.04) |
 
 **Practical recommendation:** do not trust predictions for molecules whose
 Tanimoto similarity to the nearest training compound is below ~0.60. In this
-test set that is 132 of 420 molecules — not a rare edge case.
+test set that is 241 of 420 molecules — not a rare edge case.
 
 ---
 
@@ -77,10 +77,65 @@ recur across scaffold families even when whole cores do not.
 
 ---
 
+## Does a learned representation beat hand-designed features?
+
+A Morgan fingerprint expands outward from each atom using a rule fixed in
+advance and identical for every prediction task. A message-passing network
+does something structurally similar, but learns the rule — and learns it
+specifically for predicting logD. Whether that pays off on 3,360 training
+molecules is an open question: published comparisons on datasets this size
+often favour gradient boosting.
+
+**Architecture.** Written in plain PyTorch, without torch-geometric (torch
+2.16 removed the public `torch.jit.script` API that PyG 2.8.1 still calls).
+Atoms carry 41 features (element, degree, formal charge, hydrogens,
+hybridization, aromaticity, ring membership, mass); bonds carry 7. Three
+rounds of message passing, so each atom's final vector reflects everything
+within three bonds of it; mean and max pooling over atoms; a two-layer
+prediction head. 239,617 parameters — about 71 per training molecule, which
+is why dropout, weight decay and early stopping all matter.
+
+Permutation invariance is a property of the architecture rather than
+something learned: reordering a molecule's atoms leaves the prediction
+unchanged to floating-point exactness, which the module asserts on import.
+
+**Result: the GNN wins, by more than run-to-run variation.**
+
+| Seed | Best valid RMSE | Test RMSE | Test R² |
+|---|---|---|---|
+| 42 | 0.751 | 0.635 | 0.703 |
+| 0 | 0.774 | 0.662 | 0.677 |
+| 1 | 0.753 | 0.707 | 0.632 |
+| 2 | 0.761 | 0.655 | 0.684 |
+| **mean ± sd** | | **0.665 ± 0.030** | **0.674** |
+
+Against 0.738 for the best conventional model on the identical split, that is
+a mean advantage of 0.073 — roughly 2.4× the seed-to-seed standard deviation.
+Even the worst seed beat the baseline.
+
+![Training loss and validation RMSE across epochs](images/gnn_training.png)
+
+**Two caveats stated plainly.** Training loss fell to 0.11 while validation
+stalled near 0.75, so the model memorised a substantial part of the training
+set; early stopping restored the best weights (epoch 71 for seed 42) rather
+than the last. And the comparison is not perfectly fair: the GNN effectively
+got four attempts while gradient boosting ran one untuned configuration. A
+tuned baseline would likely close part of the gap.
+
+**A third observation worth recording.** Validation and test rankings barely
+agree across seeds — seed 1 had the second-best validation score and the
+worst test score. With 420 molecules in each held-out set, both estimates are
+noisy enough that one does not reliably predict the other.
+
+---
+
 ## Does the model know when it is unsure?
 
 **Method.** Ten gradient boosting models, each trained on a bootstrap
-resample of the training set with a different seed. The spread of their
+resample of the training set with a different seed. (The reliability analyses
+in this section and the next use the gradient boosting model, so that
+uncertainty, applicability domain and error analysis all describe the same
+predictions.) The spread of their
 predictions for a given molecule is the uncertainty estimate.
 
 **Result: the signal is close to useless.**
@@ -210,10 +265,15 @@ python explore_dataset.py         # download, characterise, build splits
 python baseline.py                # 4 models x 3 representations x 2 splits
 python analysis.py                # ensemble, applicability domain, errors
 python substructure_analysis.py   # substructure enrichment, error profile
+
+python molgraph.py                # self-check: graph conversion and batching
+python gnn.py                     # self-check: forward pass, permutation invariance
+python train_gnn.py               # train the GNN and compare against the baseline
 ```
 
 Random seeds are fixed throughout. `baseline.py` and `analysis.py` take a few
-minutes each.
+minutes each; `train_gnn.py` trains in well under a minute on an Apple M5.
+Change `SEED` in `train_gnn.py` to reproduce the four-seed table.
 
 ---
 
@@ -226,6 +286,9 @@ featurize.py              SMILES -> descriptors / fingerprint / combined
 baseline.py               conventional models, both splits
 analysis.py               uncertainty, applicability domain, worst cases
 substructure_analysis.py  enrichment testing and error profiling
+molgraph.py               SMILES -> graph tensors, batching with index offsets
+gnn.py                    message-passing network in plain PyTorch
+train_gnn.py              training loop, early stopping, baseline comparison
 docs/project_plan.md      phased plan and checklist
 notes.md                  running log and results
 output/                   generated tables and figures
@@ -246,17 +309,30 @@ output/                   generated tables and figures
   shape would need a different approach.
 - **One endpoint, one dataset.** Findings here may not transfer to other ADME
   properties, particularly those less driven by composition.
-- **4,200 molecules is small.** This constrains model capacity and is why a
-  gradient boosting baseline remains competitive.
+- **4,200 molecules is small.** This constrains model capacity, and is why
+  the GNN memorises the training set long before validation error bottoms out.
+- **Single split, 420 test molecules.** Validation and test rankings disagree
+  across seeds, so the absolute figures carry more uncertainty than one
+  decimal place suggests. Cross-validation over several scaffold splits would
+  give a firmer estimate.
+- **The model comparison is not tuned symmetrically.** Four GNN seeds against
+  one untuned gradient boosting configuration.
 
 ---
 
 ## Next
 
-- Graph neural network comparison on the identical scaffold split, to test
-  whether a learned representation beats hand-designed features at this data
-  scale (published results suggest it may not).
-- Add predicted pKa as a descriptor and re-measure the acid error mode.
+- Add predicted pKa as a descriptor and re-measure the acid error mode. The
+  interesting result would be a subgroup improvement, not a headline RMSE
+  change — acids are only 7.5% of the data.
+- Separate the two explanations for the acid failures. Acids may be harder
+  because ionization costs them more logD than it costs bases, or simply
+  because they are rare in training (7.5% vs 67% for basic amines).
+  Subsampling acids out of the training set and watching acid-specific error
+  respond would distinguish the two.
+- Repeat the uncertainty analysis with an ensemble of GNNs, to test whether a
+  different model family disagrees more informatively.
+- Tune the gradient boosting baseline so the comparison is symmetric.
 - Sweep fingerprint radius and bit count.
 - Multi-task model across several ADME endpoints.
 - Streamlit interface returning a prediction, an uncertainty estimate, and an
